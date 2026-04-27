@@ -1,0 +1,34 @@
+# Render Blueprint — one-click deploy configuration
+# Docs: https://render.com/docs/blueprint-spec
+#
+# This file ensures Render ALWAYS uses Python 3.11, regardless of
+# what Render's current default Python version is. Without this,
+# Render 3.14 default breaks torch/sentence-transformers installs.
+
+services:
+  - type: web
+    name: agentforge-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.10
+      - key: PYTHONPATH
+        value: .
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: LLM_PROVIDER
+        value: groq
+      - key: HUMAN_IN_LOOP
+        value: "true"
+      - key: FAISS_INDEX_PATH
+        value: /tmp/faiss_index
+      - key: GROQ_API_KEY
+        sync: false   # user fills this in via Render dashboard
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+    healthCheckPath: /health

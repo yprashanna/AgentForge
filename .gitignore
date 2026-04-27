@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Testing
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Linting
+.ruff_cache/
+.mypy_cache/
+
+# Environment — NEVER commit this
+.env
+
+# FAISS index & data — can be large
+data/
+*.index
+*_chunks.pkl
+
+# Streamlit
+.streamlit/secrets.toml
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Docker
+.dockerignore
+
+# Temp files from the coder agent
+agentforge_*.py
+
+# Model cache (sentence-transformers downloads here)
+# Uncommenting this would force re-downloads — usually not what you want
+# ~/.cache/torch/
+# ~/.cache/huggingface/

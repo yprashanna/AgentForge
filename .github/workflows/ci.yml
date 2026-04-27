@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Run Tests
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        # 3.11 only — this is what Render runs (enforced via .python-version).
+        # Don't add 3.12/3.13/3.14 here without verifying the full dep graph,
+        # especially sentence-transformers + faiss-cpu wheel availability.
+        python-version: ["3.11"]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Cache pip dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Set up test environment
+        run: |
+          cp .env.example .env
+          # set dummy keys so imports don't fail
+          echo "GROQ_API_KEY=test_key_not_real" >> .env
+          echo "GEMINI_API_KEY=test_key_not_real" >> .env
+          echo "LLM_PROVIDER=groq" >> .env
+          mkdir -p data
+
+      - name: Lint with ruff
+        run: |
+          ruff check . --ignore E501  # we don't care about line length in this project
+
+      - name: Run tests with coverage
+        run: |
+          pytest tests/ \
+            --cov=. \
+            --cov-report=term-missing \
+            --cov-report=xml \
+            --cov-omit="tests/*,ui/*" \
+            -v \
+            --tb=short
+        env:
+          GROQ_API_KEY: test_key_not_real
+          GEMINI_API_KEY: test_key_not_real
+          LLM_PROVIDER: groq
+          PYTHONPATH: .
+
+      - name: Upload coverage report
+        uses: codecov/codecov-action@v4
+        if: success()
+        with:
+          file: ./coverage.xml
+          fail_ci_if_error: false  # don't fail CI just because codecov is flaky
+
+  docker-build:
+    name: Docker Build Check
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image (no push)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: false
+          tags: agentforge:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
